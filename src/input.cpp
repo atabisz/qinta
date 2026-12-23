@@ -1627,6 +1627,30 @@ void handleMouseMove(App& app, int mouseX, int mouseY) {
 
 // --- Right-click context menu ---
 
+// Re-reads the open file and keeps the reading position. A file that cannot be
+// read or parsed leaves the current document on screen.
+static void reloadDocumentFromDisk(App& app) {
+    // Named path, not inline -- most vexing parse.
+    const std::filesystem::path reloadPath(toWide(app.currentFile));
+    std::ifstream file(reloadPath);
+    if (!file) return;
+    std::stringstream buffer;
+    buffer << file.rdbuf();
+    auto result = parseDocument(app.parser, buffer.str(), app.currentFile);
+    if (!result.success) return;
+    float savedScroll = app.scrollY;
+    float savedTargetScroll = app.targetScrollY;
+    app.root = result.root;
+    app.parseTimeUs = result.parseTimeUs;
+    app.layoutDirty = true;
+    app.scrollY = savedScroll;
+    app.targetScrollY = savedTargetScroll;
+    // Annotations re-derive from the fresh source (#126)
+    app.sourceText = buffer.str();
+    annotationsParseSource(app);
+    requestRepaint();
+}
+
 static void closeSearchIfOpen(App& app) {
     if (!app.showSearch) {
         std::wstring().swap(app.docTextLower);
@@ -1700,6 +1724,23 @@ static void invokeContextMenuAction(App& app, int item) {
             if (app.editMode) editorReparse(app, true);
             exportDocumentAs(app);
             break;
+        case CTX_REFRESH: {
+            if (!contextMenuItemEnabled(app, CTX_REFRESH)) break;
+            // Search matches and the selection index the old text
+            closeSearchIfOpen(app);
+            app.hasSelection = false;
+            // Images may have changed too. Pending downloads keep their entry.
+            for (auto it = app.imageCache.begin(); it != app.imageCache.end();) {
+                if (it->second.pending) { ++it; continue; }
+                app.imageCacheBytes -= it->second.bytes;
+                it = app.imageCache.erase(it);
+            }
+            const unsigned long long ticks =
+                platform::fileWriteTicks(toWide(app.currentFile));
+            if (ticks != 0) app.lastFileWriteTime = ticks;
+            reloadDocumentFromDisk(app);
+            break;
+        }
         case CTX_EDIT:
             closeSearchIfOpen(app);
             enterEditMode(app);
@@ -4659,27 +4700,7 @@ void handleFileWatchTimer(App& app) {
     if (ticks != 0) {
         if (ticks != app.lastFileWriteTime) {
             app.lastFileWriteTime = ticks;
-            // Reload file. Named path, not inline -- most vexing parse, as above.
-            const std::filesystem::path reloadPath(widePath);
-            std::ifstream file(reloadPath);
-            if (file) {
-                std::stringstream buffer;
-                buffer << file.rdbuf();
-                auto result = parseDocument(app.parser, buffer.str(), app.currentFile);
-                if (result.success) {
-                    float savedScroll = app.scrollY;
-                    float savedTargetScroll = app.targetScrollY;
-                    app.root = result.root;
-                    app.parseTimeUs = result.parseTimeUs;
-                    app.layoutDirty = true;
-                    app.scrollY = savedScroll;
-                    app.targetScrollY = savedTargetScroll;
-                    // Annotations re-derive from the fresh source (#126)
-                    app.sourceText = buffer.str();
-                    annotationsParseSource(app);
-                    requestRepaint();
-                }
-            }
+            reloadDocumentFromDisk(app);
         }
     }
 }

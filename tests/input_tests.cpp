@@ -4,6 +4,7 @@
 // pinned by tests/qt_test_app.h. The cases are unchanged.
 #include "input.h"
 #include "keymap.h"
+#include "overlays.h"
 #include "qt_test_app.h"
 #include "settings.h"
 
@@ -190,6 +191,38 @@ int main(int argc, char** argv) {
         app.editMode = false;
         app.editorDirty = false;
         std::filesystem::remove(probe, ec);
+    }
+
+    // --- context menu Refresh ----------------------------------------------
+    {
+        const std::filesystem::path doc =
+            std::filesystem::temp_directory_path() / "tinta-refresh-probe.md";
+        auto write = [&](const char* text) {
+            std::ofstream out(doc, std::ios::binary | std::ios::trunc);
+            out << text;
+        };
+        write("# after\n");
+        app.currentFile = doc.string();
+        app.sourceText = "# before\n";
+        app.editMode = false;
+        app.fileWatchEnabled = false;  // Refresh must not depend on the watcher
+        app.hasSelection = true;
+        app.scrollY = app.targetScrollY = 40.0f;
+        invokeMenuCommand(app, CTX_REFRESH);
+        check(app.sourceText == "# after\n", "Refresh loads the file from disk");
+        check(app.layoutDirty && !app.hasSelection, "Refresh relayouts and drops the stale selection");
+        check(app.scrollY == 40.0f, "Refresh keeps the reading position");
+
+        write("# third\n");
+        app.editMode = true;
+        invokeMenuCommand(app, CTX_REFRESH);
+        check(app.sourceText == "# after\n", "Refresh leaves an open editor alone");
+
+        app.editMode = false;
+        std::filesystem::remove(doc);
+        invokeMenuCommand(app, CTX_REFRESH);
+        check(app.sourceText == "# after\n", "a deleted file keeps the current document");
+        app.fileWatchEnabled = true;
     }
 
     std::cout << "Input shortcuts: " << failures << " failures\n";

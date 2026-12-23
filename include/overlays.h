@@ -106,6 +106,7 @@ enum ContextMenuItem {
     CTX_SAVE_AS,
     CTX_EXIT,
     CTX_COPY_PATH,
+    CTX_REFRESH,
     CTX_ITEM_COUNT
 };
 struct ContextMenuEntry {

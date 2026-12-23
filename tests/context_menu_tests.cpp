@@ -46,6 +46,7 @@ int main() {
           "a physical pointer move resumes mouse selection");
     app.currentFile = "fixture.md";
     check(contextMenuItemEnabled(app, CTX_COPY_PATH), "saved document can copy its file path");
+    check(contextMenuItemEnabled(app, CTX_REFRESH), "reading mode can refresh from disk");
     check(contextMenuItemEnabled(app, CTX_SAVE_AS), "reading mode can save a copy");
     check(!contextMenuItemEnabled(app, CTX_SAVE), "reading mode cannot overwrite from a stale editor buffer");
     app.currentFile.clear();
@@ -53,6 +54,7 @@ int main() {
     app.editorText = L"unsaved text";
     app.editorDirty = true;
     check(!contextMenuItemEnabled(app, CTX_COPY_PATH), "untitled editor cannot copy a path");
+    check(!contextMenuItemEnabled(app, CTX_REFRESH), "untitled editor cannot refresh");
     check(contextMenuItemEnabled(app, CTX_SAVE) && contextMenuItemEnabled(app, CTX_SAVE_AS),
           "untitled editor can save and save as");
     check(contextMenuItemEnabled(app, CTX_PRINT) && contextMenuItemEnabled(app, CTX_EXPORT),
@@ -99,6 +101,8 @@ int main() {
                     check(contextMenuItemAt(app, x, y + contextMenuItemHeight(app) + 1) == -1,
                           "separators never activate a neighboring command");
             }
+            check(actions.count(CTX_REFRESH) == (application ? 0u : 1u),
+                  "Refresh is offered by the document menu only");
             check(application ? actions.count(CTX_COPY) == 0 : actions.count(CTX_COPY) == 1,
                   "document-only commands stay in the document menu");
         }

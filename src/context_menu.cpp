@@ -11,6 +11,7 @@ const std::vector<ContextMenuEntry>& contextMenuEntries(const App& app) {
         {CTX_NEW, "ctx.new", L"", false},
         {CTX_PRINT, "ctx.print", L"Ctrl+P", false},
         {CTX_EXPORT, "ctx.export", L"", false},
+        {CTX_REFRESH, "ctx.refresh", L"", false},
         {CTX_EDIT, "ctx.edit", L"", false},
         {CTX_SEARCH, "ctx.search", L"", false},
         {CTX_TOC, "ctx.toc", L"", true},
@@ -83,6 +84,8 @@ bool contextMenuItemEnabled(const App& app, int item) {
         case CTX_PRINT: case CTX_EXPORT: case CTX_EDIT:
         case CTX_SELECT_ALL: case CTX_SEARCH: case CTX_TOC:
             return document;
+        // Edit mode owns the buffer; reloading under it would lose or bypass it
+        case CTX_REFRESH: return !app.editMode && !app.currentFile.empty();
         case CTX_COPY_PATH: case CTX_REVEAL: return !app.currentFile.empty();
         default: return item >= 0 && item < CTX_ITEM_COUNT;
     }

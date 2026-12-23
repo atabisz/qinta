@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- Refresh in the document's right-click menu re-reads the open file and its images from disk,
+  keeping the reading position. It is unavailable while editing.
+
 ## [v1.1.0] - 2026-10-16
 
 ### Added
